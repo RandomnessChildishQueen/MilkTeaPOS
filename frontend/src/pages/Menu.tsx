@@ -142,8 +142,8 @@ function AvailableFlavors({
           : b.flavor_name.localeCompare(a.flavor_name);
       }
       if (priceSort) {
-        const aPrice = a.variants[0]?.base_price ?? 0;
-        const bPrice = b.variants[0]?.base_price ?? 0;
+        const aPrice = a.variants[0]?.base_price as unknown as number ?? 0;
+        const bPrice = b.variants[0]?.base_price as unknown as number ?? 0;
         return priceSort === "asc" ? aPrice - bPrice : bPrice - aPrice;
       }
       return 0;
@@ -327,12 +327,12 @@ function AddFlavorModal() {
                       if (targetIndex >= 0) {
                         updatedSizePrices[targetIndex] = {
                           ...updatedSizePrices[targetIndex],
-                          base_price: updatedPrice,
+                          base_price: parseFloat(updatedPrice) || 0,
                         };
                       } else {
                         updatedSizePrices.push({
                           size,
-                          base_price: updatedPrice,
+                          base_price: parseFloat(updatedPrice) || 0,
                         });
                       }
                       setNewFlavor({

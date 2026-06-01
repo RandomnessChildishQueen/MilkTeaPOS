@@ -1,6 +1,6 @@
 //import { client } from "@/utils/api.ts";
 
-export const uploadFile = async (file: File) => {
+export const uploadFile = async (file: File | null) => {
   const API_URL = import.meta.env.VITE_API_URL;
 
   try {

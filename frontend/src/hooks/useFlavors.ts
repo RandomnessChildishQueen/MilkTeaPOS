@@ -8,14 +8,14 @@ type Flavor = InferResponseType<typeof client.api.flavor.all.$get>;
 
 type SizePriceInput = {
   size: string;
-  base_price: string;
+  base_price: number;
 };
 
 type CreateFlavorInput = {
   flavor_id: string;
   flavor_name: string;
   in_stock?: boolean;
-  image: File;
+  image: File | null;
   size_prices: SizePriceInput[];
 };
 
@@ -24,7 +24,7 @@ export function useFlavors(searchQuery: string = "") {
   const [flavors, setFlavors] = useState<Flavor>([]);
   const [cupSizes, setCupSizes] = useState<string[]>([]);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
-  const [filteredFlavors, setFilteredFlavors] = useState([]);
+  const [filteredFlavors, setFilteredFlavors] = useState<Flavor>([]);
 
   useEffect(() => {
     const timeout = setTimeout(async () => {
@@ -68,8 +68,8 @@ export function useFlavors(searchQuery: string = "") {
     flavor_id: "",
     flavor_name: "",
     in_stock: true,
-    image: null as unknown as File,
-    size_prices: cupSizes.map((size) => ({ size, base_price: "" })),
+    image: null,
+    size_prices: cupSizes.map((size) => ({ size, base_price: 0 })),
   });
 
   useEffect(() => {

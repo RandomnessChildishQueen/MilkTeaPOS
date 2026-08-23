@@ -1,29 +1,45 @@
-import { useState, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ImagePlus, X } from "lucide-react";
 
 interface ImageUploadProps {
-  value?: string | null;
-  onChange: (file: File | null) => void;
+  value?: File | string | null;
+  onChange: (file: File | string | null) => void;
 }
 
 export default function ImageUpload({ value, onChange }: ImageUploadProps) {
-  const [previewUrl, setPreviewUrl] = useState<string | null>(value || null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const previewUrl = useMemo(() => {
+    if (!value) {
+      return null;
+    } else if (typeof value === "string") {
+      return value;
+    } else if (value instanceof File) {
+      return URL.createObjectURL(value);
+    }
+    return null;
+  }, [value]);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl && previewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const imageUrl = URL.createObjectURL(file);
-      setPreviewUrl(imageUrl);
-
       onChange(file);
+      console.log("Image uploaded!");
     }
   };
 
   const handleRemove = () => {
-    setPreviewUrl(null);
+    onChange(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }

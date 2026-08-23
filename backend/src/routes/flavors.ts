@@ -3,6 +3,22 @@ import { db } from "#/db/index";
 import { flavorsTable, variantsTable } from "#/db/schema";
 import { eq, ilike } from "drizzle-orm";
 import { flavorService } from "#/services/flavorsServices";
+import { zValidator } from "@hono/zod-validator";
+import { z } from "zod";
+
+const flavorVariantsSchema = z.object({
+  flavor_id: z.string(),
+  flavor_name: z.string(),
+  in_stock: z.boolean().optional(),
+  image_url: z.string(),
+  size_prices: z.array(
+    z.object({
+      size: z.string(),
+      base_price: z.number(),
+    }),
+  ),
+});
+
 
 export const flavors = new Hono()
   //get all fields of flavors
@@ -58,9 +74,9 @@ export const flavors = new Hono()
   })
 
   //add a flavor
-  .post("/flavor/add", async (c) => {
+  .post("/flavor/add", zValidator("json", flavorVariantsSchema), async (c) => {
     try {
-      const body = await c.req.json();
+      const body = c.req.valid("json");
       const created = await flavorService.createFlavor(body);
       return c.json(created, 201);
     } catch (err: any) {
@@ -76,7 +92,7 @@ export const flavors = new Hono()
     try {
       const { newSize, flavorPrices } = await c.req.json<{
         newSize: string;
-        flavorPrices: { flavor_id: string; price: string }[];
+        flavorPrices: { flavor_id: string; price: number }[];
       }>();
 
       if (!newSize || !flavorPrices || flavorPrices.length === 0) {
@@ -93,10 +109,20 @@ export const flavors = new Hono()
   //get a specific flavor by id
   .get("/flavor/:id", async (c) => {
     const id = c.req.param("id");
-    const [result] = await db
-      .select()
-      .from(flavorsTable)
-      .where(eq(flavorsTable.flavor_id, id));
+    const result = await db.query.flavors.findFirst({
+      where: eq(flavorsTable.flavor_id, id),
+      with: {
+        variants: {
+          columns: {
+            size: true,
+            base_price: true,
+          },
+        },
+      },
+    });
+    //.select()
+    //.from(flavorsTable)
+    //.where(eq(flavorsTable.flavor_id, id));
 
     if (!result) {
       return c.json({ error: "Flavor code not found" }, 404);
@@ -130,24 +156,18 @@ export const flavors = new Hono()
   })
 
   //update a flavor
-  .put("/flavor/:id", async (c) => {
+  .put("/flavor/:id", zValidator("json", flavorVariantsSchema), async (c) => {
     const id = c.req.param("id");
-    const body = await c.req.json();
-
-    const [updatedFlavor] = await db
-      .update(flavorsTable)
-      .set(body)
-      .where(eq(flavorsTable.flavor_id, id))
-      .returning();
-
-    if (!updatedFlavor) {
-      return c.json(
-        { error: "Flavor id not found. Can not proceed update." },
-        404,
-      );
+    try {
+      const body = c.req.valid("json");
+      const updatedFlavor = await flavorService.updateFlavor(id, body);
+      return c.json(updatedFlavor, 201);
+    } catch (err: any) {
+      if (err.message && err.message.includes("not found")) {
+        return c.json({ error: err.message }, 404);
+      }
+      return c.json({ error: "Failed to create flavor" }, 500);
     }
-
-    return c.json(updatedFlavor);
   })
 
   //toggle flavor stock

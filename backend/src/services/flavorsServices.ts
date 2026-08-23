@@ -8,12 +8,12 @@ import { size } from "zod";
 
 type SizePriceInput = {
   size: string;
-  base_price: string;
+  base_price: number;
 };
 
 type FlavorPriceInput = {
   flavor_id: string;
-  price: string;
+  price: number;
 };
 
 type CreateFlavorInput = {
@@ -246,13 +246,72 @@ export const flavorService = {
             variant_id,
             flavor_id: item.flavor_id,
             size: newSize.trim(),
-            base_price: item.price,
+            base_price: item.price.toString(),
           })
           .returning();
 
         createdVariants.push(newVariant);
+        ("14");
       }
       return createdVariants;
     });
+  },
+
+  async updateFlavor(id: string, input: CreateFlavorInput) {
+    const { flavor_id, flavor_name, in_stock, image_url, size_prices } = input;
+
+    return await db.transaction(async (tx) => {
+      const [updatedFlavor] = await tx
+        .update(flavorsTable)
+        .set({
+          flavor_id: flavor_id,
+          flavor_name: flavor_name,
+          in_stock: in_stock ?? true,
+          image_url: image_url,
+        })
+        .where(eq(flavorsTable.flavor_id, id))
+        .returning();
+
+      if (!updatedFlavor) {
+        throw new Error(`Flavor id ${id} not found. Can not proceed update.`);
+      }
+
+      const createdVariants = await this.updateVariant(
+        tx,
+        id,
+        flavor_id,
+        size_prices,
+      );
+
+      return { updatedFlavor, createdVariants };
+    });
+  },
+
+  async updateVariant(
+    tx: any,
+    id: string,
+    flavor_id: string,
+    size_prices: SizePriceInput[],
+  ) {
+    const updated = [];
+    for (const i of size_prices) {
+      const variant_id = this.generateVariantId(i.size, flavor_id);
+
+      const [updatedVariant] = await tx
+        .update(variantsTable)
+        .set({
+          variant_id: variant_id,
+          flavor_id: flavor_id,
+          size: i.size,
+          base_price: i.base_price,
+          in_stock: true,
+        })
+        .where(eq(variantsTable.flavor_id, id))
+        .returning();
+
+      updated.push(updatedVariant);
+    }
+
+    return updated;
   },
 };

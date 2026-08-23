@@ -4,27 +4,34 @@ import { useState, useEffect } from "react";
 
 import type { InferResponseType } from "hono/client";
 
-type Flavor = InferResponseType<typeof client.api.flavor.all.$get>;
+type Flavors = InferResponseType<typeof client.api.flavor.all.$get>;
+export type Flavor = InferResponseType<typeof client.api.flavor.all.$get>[0];
 
-type SizePriceInput = {
-  size: string;
-  base_price: number;
-};
-
-type CreateFlavorInput = {
+type FlavorInput = {
   flavor_id: string;
   flavor_name: string;
   in_stock?: boolean;
-  image: File | null;
-  size_prices: SizePriceInput[];
+  image: File | string | null;
+  variants: {
+    size: string;
+    base_price: number;
+  }[];
 };
 
 export function useFlavors(searchQuery: string = "") {
   const API_URL = import.meta.env.VITE_API_URL;
-  const [flavors, setFlavors] = useState<Flavor>([]);
+  const [flavors, setFlavors] = useState<Flavors>([]);
   const [cupSizes, setCupSizes] = useState<string[]>([]);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
-  const [filteredFlavors, setFilteredFlavors] = useState<Flavor>([]);
+  const [filteredFlavors, setFilteredFlavors] = useState<Flavors>([]);
+  const [flavor, setFlavor] = useState<FlavorInput>();
+  const [newFlavor, setNewFlavor] = useState<FlavorInput>({
+    flavor_id: "",
+    flavor_name: "",
+    in_stock: true,
+    image: null,
+    variants: cupSizes.map((size) => ({ size, base_price: 0 })),
+  });
 
   useEffect(() => {
     const timeout = setTimeout(async () => {
@@ -63,14 +70,6 @@ export function useFlavors(searchQuery: string = "") {
     }
     fetchCupSizes();
   }, []);
-
-  const [newFlavor, setNewFlavor] = useState<CreateFlavorInput>({
-    flavor_id: "",
-    flavor_name: "",
-    in_stock: true,
-    image: null,
-    size_prices: cupSizes.map((size) => ({ size, base_price: 0 })),
-  });
 
   useEffect(() => {
     async function fetchFlavors() {
@@ -112,7 +111,7 @@ export function useFlavors(searchQuery: string = "") {
       formErrors.flavor_id = "Please generate a Flavor ID.";
     }
 
-    const hasEmptyPrices = newFlavor.size_prices.some((p) => !p.base_price);
+    const hasEmptyPrices = newFlavor.variants.some((p) => !p.base_price);
     if (hasEmptyPrices) {
       formErrors.prices = "All sizes must have a price.";
     }
@@ -124,7 +123,10 @@ export function useFlavors(searchQuery: string = "") {
 
     try {
       //upload image first
-      const imageUrl = await uploadFile(newFlavor.image);
+      const imageUrl =
+        typeof newFlavor.image == "string"
+          ? newFlavor.image
+          : await uploadFile(newFlavor.image);
 
       if (!imageUrl) {
         alert("Failed to upload image");
@@ -136,7 +138,7 @@ export function useFlavors(searchQuery: string = "") {
         flavor_name: newFlavor.flavor_name,
         in_stock: newFlavor.in_stock ?? true,
         image_url: imageUrl,
-        size_prices: newFlavor.size_prices,
+        size_prices: newFlavor.variants,
       };
 
       const response = await client.api.flavor.add.$post({
@@ -185,6 +187,71 @@ export function useFlavors(searchQuery: string = "") {
     }
   };
 
+  const handleEditFlavor = async (
+    e: React.FormEvent<HTMLFormElement>,
+    flavor_id: string,
+  ) => {
+    e.preventDefault();
+
+    setErrors({});
+    const formErrors: { [key: string]: string } = {};
+
+    if (!flavor.flavor_name) {
+      formErrors.flavor_name = "Flavor name is required.";
+    }
+    if (!flavor.flavor_id) {
+      formErrors.flavor_id = "Please generate a Flavor ID.";
+    }
+
+    const hasEmptyPrices = flavor.variants.some((p) => !p.base_price);
+    if (hasEmptyPrices) {
+      formErrors.prices = "All sizes must have a price.";
+    }
+
+    if (Object.keys(formErrors).length > 0) {
+      setErrors(formErrors);
+      return;
+    }
+
+    try {
+
+      //check if image is a string (URL) or a File
+      let imageUrl = flavor.image;
+
+      if (!imageUrl) {
+        alert("No image selected");
+        return;
+      }
+
+      if (typeof imageUrl !== "string") {
+        //upload image first
+        imageUrl = await uploadFile(imageUrl);
+      }
+
+      const updateFlavorInput = {
+        flavor_id: flavor.flavor_id,
+        flavor_name: flavor.flavor_name,
+        in_stock: flavor.in_stock ?? true,
+        image_url: imageUrl,
+        size_prices: newFlavor.variants,
+      };
+
+      const response = await client.api.flavor[":id"].$put({
+        param: { id: flavor_id },
+        json: updateFlavorInput,
+      });
+
+      if (!response.ok) {
+        alert("Failed to save changes");
+        return;
+      }
+      alert("Flavor updated successfully");
+
+      window.location.reload();
+    } catch (error) {
+      console.error("Failed to save changes to flavor:", error);
+    }
+  };
   const toggleStock = async (flavor_id: string) => {
     const response = await client.api.flavor[":id"].stock.$patch({
       param: { id: flavor_id },
@@ -216,10 +283,13 @@ export function useFlavors(searchQuery: string = "") {
 
   return {
     flavors,
+    flavor,
+    setFlavor,
     cupSizes,
     newFlavor,
     setNewFlavor,
     handleAddFlavor,
+    handleEditFlavor,
     generateFlavorId,
     errors,
     filteredFlavors,

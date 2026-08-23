@@ -1,5 +1,5 @@
-import { client } from "@/utils/api.ts";
-import { useState, useEffect } from "react";
+//import { client } from "@/utils/api.ts";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -9,23 +9,13 @@ import {
   CardTitle,
   CardFooter,
 } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  DialogFooter,
-  DialogClose,
-} from "@/components/ui/dialog";
-import { Field, FieldGroup } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 import Header from "@/components/Header.tsx";
 import Searchbar from "@/components/Searchbar.tsx";
 import SortControls from "@/components/SortControls.tsx";
-import ImageUpload from "@/components/ImageUpload.tsx";
+//import ImageUpload from "@/components/ImageUpload.tsx";
+import FlavorModal from "@/components/FlavorModal.tsx";
+
 
 import { useFlavors } from "@/hooks/useFlavors.ts";
 
@@ -154,7 +144,7 @@ function AvailableFlavors({
     <div className="flex flex-col flex-wrap gap-2 justify-start">
       <div className="flex flex-row flex-wrap gap-2 items-center justify-between">
         <h2 className="py-2">Flavors</h2>
-        <AddFlavorModal />
+        <FlavorModal mode="Add" variant="p-4 h-10" buttonText="+ New Flavor"/>
       </div>
       {displayFlavors.length === 0 ? (
         <div className="flex flex-col justify-center p-8 text-center">
@@ -189,23 +179,21 @@ function AvailableFlavors({
               <p>Stock: {flavor.in_stock ? "In Stock" : "Out of Stock"}</p>
             </CardContent>
             <CardFooter className="flex flex-1 flex-row border-none gap-2">
-              <button className="bg-secondary p-2 rounded-md" type="button">
-                Edit
-              </button>
-              <button
-                className="bg-secondary p-2 rounded-md"
+              <FlavorModal mode="Edit" variant="bg-secondary p-2 rounded-md text-primary-background" buttonText="Edit" targetFlavor={flavor} />
+              <Button
+                className="bg-secondary p-2 rounded-md text-primary-background"
                 type="button"
                 onClick={() => toggleStock(flavor.flavor_id)}
               >
                 {flavor.in_stock ? "Unavailable" : "Available"}
-              </button>
-              <button
+              </Button>
+              <Button
                 className="bg-danger p-2 rounded-md text-primary-foreground"
                 type="button"
                 onClick={() => deleteFlavor(flavor.flavor_id)}
               >
                 Delete
-              </button>
+              </Button>
             </CardFooter>
           </Card>
         ))
@@ -214,7 +202,7 @@ function AvailableFlavors({
   );
 }
 
-function AddFlavorModal() {
+/**function AddFlavorModal() {
   const {
     newFlavor,
     setNewFlavor,
@@ -296,7 +284,7 @@ function AddFlavorModal() {
           </FieldGroup>
           <FieldGroup className="flex flex-row">
             {cupSizes.map((size) => {
-              const matchingSizePriceObj = newFlavor.size_prices.find(
+              const matchingSizePriceObj = newFlavor.variants.find(
                 (item) => item.size === size,
               );
               const price = matchingSizePriceObj
@@ -320,7 +308,7 @@ function AddFlavorModal() {
                     onChange={(e) => {
                       const updatedPrice = e.target.value;
 
-                      const updatedSizePrices = [...newFlavor.size_prices];
+                      const updatedSizePrices = [...newFlavor.variants];
                       const targetIndex = updatedSizePrices.findIndex(
                         (item) => item.size === size,
                       );
@@ -337,7 +325,7 @@ function AddFlavorModal() {
                       }
                       setNewFlavor({
                         ...newFlavor,
-                        size_prices: updatedSizePrices,
+                        variants: updatedSizePrices,
                       });
                     }}
                   />
@@ -360,6 +348,6 @@ function AddFlavorModal() {
       </DialogContent>
     </Dialog>
   );
-}
+}**/
 
 export default Menu;

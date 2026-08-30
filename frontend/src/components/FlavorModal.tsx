@@ -13,6 +13,7 @@ import {
 import { Field, FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+//import { PenLine } from "lucide-react";
 
 import ImageUpload from "@/components/ImageUpload.tsx";
 
@@ -22,7 +23,7 @@ import type { Flavor } from "@/hooks/useFlavors.ts";
 interface FlavorModalProps {
   mode: "Add" | "Edit";
   variant: string;
-  buttonText: string;
+  buttonText: React.ReactNode;
   targetFlavor?: Flavor;
 }
 

@@ -71,15 +71,13 @@ function SearchLayer({
   };
 
   return (
-    <div className="flex flex-row justify-start mb-5">
-      <div className="w-4/5 h-9">
+    <div className="flex flex-wrap items-center gap-2 mb-5">
         <Searchbar
           value={query}
           onChange={setQuery}
           onSearch={handleSearch}
-          className="w-full h-10"
+          className="flex-1"
         />
-      </div>
       <SortControls onSortChange={onSortChange} />
     </div>
   );

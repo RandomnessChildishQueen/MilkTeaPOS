@@ -55,7 +55,7 @@ export function AvailableFlavors({
         displayFlavors.map((flavor) => (
           <Card
             key={flavor.flavor_id}
-            className="flex flex-row justify-between items-center overflow-hidden"
+            className="flex flex-row flex-wrap justify-between items-center overflow-hidden"
           >
             <CardHeader className="flex flex-1 flex-row items-center justify-start space-y-0 gap-4 p-4 bg-card z-10">
               <img

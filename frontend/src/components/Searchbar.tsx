@@ -17,17 +17,17 @@ export default function Searchbar({
   onSearch,
 }: SearchbarProps) {
   return (
-    <div className="flex w-full">
+    <div className={cn("flex w-full min-w-0 h-10", className)}>
       <Input
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && onSearch()}
         placeholder="Search..."
-        className={cn("w-full bg-primary-foreground", className)}
+        className="h-full flex-1 min-w-0 rounded-r-none bg-primary-foreground"
       />
-      <Button onClick={onSearch} className={cn("md:w-[50px]", className)}>
-        <Search />
+      <Button onClick={onSearch} className="h-full w-10 shrink-0 rounded-1-none px-0">
+        <Search className="h-4 w-4" />
       </Button>
     </div>
   );

@@ -36,7 +36,7 @@ function Menu() {
         </div>
         <div className="flex flex-col gap-y-5">
           <CupSizes />
-          <div className="flex flex-row flex-wrap justify-around gap-x-5">
+          <div className="flex flex-row flex-wrap justify-around gap-5 p-2">
             <AvailableFlavors
               searchQuery={searchQuery}
               nameSort={nameSort}

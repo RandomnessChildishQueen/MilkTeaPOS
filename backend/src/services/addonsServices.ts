@@ -1,6 +1,6 @@
 import { db } from "#/db/index";
 import { addonsTable } from "#/db/schema";
-import { eq, like, ilike, asc, min } from "drizzle-orm";
+import { eq, ilike } from "drizzle-orm";
 import { generateId } from "#/utils/generateId";
 import { removeVowel } from "#/utils/vowelRemover";
 import { skipLetterBy } from "#/utils/skipLetters";

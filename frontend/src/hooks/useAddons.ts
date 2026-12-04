@@ -1,5 +1,5 @@
 import { client } from "@/utils/api.ts";
-import { uploadFile } from "@/utils/fileUpload.ts";
+import { uploadFile, discardUploadedFile, toStoredImageUrl } from "@/utils/fileUpload.ts";
 import { useState, useEffect } from "react";
 
 import type { InferResponseType } from "hono/client";
@@ -93,12 +93,16 @@ export function useAddons(searchQuery: string = "") {
       return;
     }
 
+    let uploadedUrl = "";
     try {
       //upload image first
-      const imageUrl =
-        typeof newAddon.image == "string"
-          ? newAddon.image
-          : await uploadFile(newAddon.image);
+      let imageUrl: string;
+      if (typeof newAddon.image === "string") {
+        imageUrl = toStoredImageUrl(newAddon.image);
+      } else {
+        uploadedUrl = await uploadFile(newAddon.image);
+        imageUrl = uploadedUrl;
+      }
 
       if (!imageUrl) {
         alert("Failed to upload image");
@@ -118,6 +122,7 @@ export function useAddons(searchQuery: string = "") {
       });
 
       if (!response.ok) {
+        if (uploadedUrl) await discardUploadedFile(uploadedUrl);
         alert("Failed to add add-on");
         return;
       }
@@ -125,6 +130,7 @@ export function useAddons(searchQuery: string = "") {
 
       window.location.reload();
     } catch (error) {
+      if (uploadedUrl) await discardUploadedFile(uploadedUrl);
       console.error("Failed to add addon:", error);
     }
   };
@@ -164,6 +170,7 @@ export function useAddons(searchQuery: string = "") {
     addon_id: string,
   ) => {
     e.preventDefault();
+    if (!addon) return;
 
     setErrors({});
     const formErrors: { [key: string]: string } = {};
@@ -180,19 +187,21 @@ export function useAddons(searchQuery: string = "") {
       return;
     }
 
+    let uploadedUrl = "";
     try {
 
-      //check if image is a string (URL) or a File
-      let imageUrl = addon.image;
-
-      if (!imageUrl) {
+      if (!addon.image) {
         alert("No image selected");
         return;
       }
-
-      if (typeof imageUrl !== "string") {
-        //upload image first
-        imageUrl = await uploadFile(imageUrl);
+      //check if image is a string (URL) or a File
+      let imageUrl: string;
+      if (typeof addon.image === "string") {
+        imageUrl = toStoredImageUrl(addon.image);
+      } else {
+        uploadedUrl = await uploadFile(addon.image);
+        imageUrl = uploadedUrl;
+        if (!imageUrl) return;
       }
 
       const updateAddonInput = {
@@ -200,7 +209,7 @@ export function useAddons(searchQuery: string = "") {
         addon_name: addon.addon_name,
         in_stock: addon.in_stock ?? true,
         image_url: imageUrl,
-        price: newAddon.price,
+        price: addon.price,
       };
 
       const response = await client.api.addon[":id"].$put({
@@ -209,6 +218,7 @@ export function useAddons(searchQuery: string = "") {
       });
 
       if (!response.ok) {
+        if (uploadedUrl) await discardUploadedFile(uploadedUrl);
         alert("Failed to save changes");
         return;
       }
@@ -216,9 +226,11 @@ export function useAddons(searchQuery: string = "") {
 
       window.location.reload();
     } catch (error) {
+      if (uploadedUrl) await discardUploadedFile(uploadedUrl);
       console.error("Failed to save changes to add-on:", error);
     }
   };
+
   const toggleStock = async (addon_id: string) => {
     const response = await client.api.addon[":id"].stock.$patch({
       param: { id: addon_id },

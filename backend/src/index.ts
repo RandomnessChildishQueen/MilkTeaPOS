@@ -5,6 +5,8 @@ import { cors } from "hono/cors";
 import { testConnection } from "#/db/index";
 import { env } from "#/env";
 
+import { ensureUploadDir } from "#/utils/imageStorage";
+import { cleanupOrphanImages } from "#/utils/cleanupImages";
 import { flavors } from "#/routes/flavors";
 import { addons } from "#/routes/addons";
 import { upload } from "#/routes/upload";
@@ -42,4 +44,7 @@ serve(
   },
 );
 
-testConnection();
+testConnection()
+  .then(() => ensureUploadDir())
+  .then(() => cleanupOrphanImages({ dryRun: false }))
+  .catch((err) => console.error("Startup check failed:", err));

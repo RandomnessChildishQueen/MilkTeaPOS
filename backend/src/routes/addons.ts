@@ -3,6 +3,18 @@ import { db } from "#/db/index";
 import { addonsTable } from "#/db/schema";
 import { eq, ilike } from "drizzle-orm";
 import { addonService } from "#/services/addonsServices";
+import { normalizeImageUrl } from "#/utils/imageStorage";
+import { deleteImageIfUnused } from "#/utils/cleanupImages";
+import { zValidator } from "@hono/zod-validator";
+import { z } from "zod";
+
+const addonUpdateSchema = z.object({
+  addon_id: z.string().optional(),
+  addon_name: z.string().optional(),
+  in_stock: z.boolean().optional(),
+  image_url: z.string().optional(),
+  price: z.number().optional(),
+});
 
 export const addons = new Hono()
 
@@ -23,6 +35,15 @@ export const addons = new Hono()
     return c.json(results);
   })
 
+  //generate an addon id
+  .get("/addon/generate-id", async (c) => {
+    const name = c.req.query("addon_name");
+    if (!name) return c.json({ error: "Name is required" }, 400);
+
+    const generatedId = await addonService.generateAddonId(name);
+    return c.json({ addon_id: generatedId });
+  })
+
   //add an addon
   .post("/addon/add", async (c) => {
     try {
@@ -38,9 +59,26 @@ export const addons = new Hono()
   })
 
   //update an addon
-  .put("/addon/:id", async (c) => {
+  .put("/addon/:id", zValidator("json", addonUpdateSchema), async (c) => {
     const id = c.req.param("id");
-    const body = await c.req.json();
+    const input = c.req.valid("json");
+    const body = {
+      ...input,
+      image_url:
+        input.image_url !== undefined
+          ? normalizeImageUrl(input.image_url)
+          : undefined,
+      price: input.price !== undefined ? input.price.toString() : undefined,
+    };
+
+    const [existing] = await db
+      .select({ image_url: addonsTable.image_url })
+      .from(addonsTable)
+      .where(eq(addonsTable.addon_id, id));
+
+    if (!existing) {
+      return c.json({ error: "Addon id not found. Can not proceed update." }, 404);
+    }
 
     const [updatedAddon] = await db
       .update(addonsTable)
@@ -48,11 +86,10 @@ export const addons = new Hono()
       .where(eq(addonsTable.addon_id, id))
       .returning();
 
-    if (!updatedAddon) {
-      return c.json(
-        { error: "Addon id not found. Can not proceed update." },
-        404,
-      );
+    if (body.image_url !== undefined &&
+      normalizeImageUrl(existing.image_url)
+      !== body.image_url) {
+      await deleteImageIfUnused(existing.image_url);
     }
 
     return c.json(updatedAddon);
@@ -121,8 +158,10 @@ export const addons = new Hono()
       );
     }
 
+    await deleteImageIfUnused(deletedAddon.image_url);
+
     return c.json({
       success: true,
-      message: `Deleted addon with id ${deletedAddon}`,
+      message: `Deleted addon with id ${deletedAddon.addon_id}`,
     });
   });

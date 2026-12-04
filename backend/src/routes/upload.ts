@@ -1,21 +1,39 @@
 import { Hono } from "hono";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import {
+  UPLOAD_DIR,
+  UPLOAD_URL_PREFIX,
+  ensureUploadDir,
+  sanitizeFileName,
+  toImagePath
+} from "#/utils/imageStorage";
+import { deleteImageIfUnused } from "#/utils/cleanupImages";
 
-export const upload = new Hono().post("/upload", async (c) => {
-  const body = await c.req.parseBody();
-  const file = body["image"] as File;
+export const upload = new Hono()
+  .post("/upload", async (c) => {
+    const body = await c.req.parseBody();
+    const file = body["image"];
 
-  if (!file) {
-    return c.json({ error: "No file uploaded" }, 400);
-  }
+    if (!file || typeof file === "string") {
+      return c.json({ error: "No file uploaded" }, 400);
+    }
 
-  const uploadDir = join(process.cwd(), "public", "images");
-  const fileName = `${Date.now()}-${file.name}`;
-  const filePath = join(uploadDir, fileName);
+    await ensureUploadDir();
+    const fileName = `${Date.now()}-${sanitizeFileName(file.name)}`;
+    await writeFile(join(UPLOAD_DIR, fileName), Buffer.from(await file.arrayBuffer()));
 
-  const buffer = Buffer.from(await file.arrayBuffer());
-  await writeFile(filePath, buffer);
+    return c.json({ url: `${UPLOAD_URL_PREFIX}${fileName}` });
+  })
 
-  return c.json({ url: `/images/${fileName}` });
+  .delete("/upload", async (c) => {
+    const { url } = await c.req.json<{ url?: string }>();
+    if (!toImagePath(url)) {
+      return c.json({ error: "Not a local image URL" }, 400);
+    }
+    const deleted = await deleteImageIfUnused(url);
+    if (!deleted) {
+      return c.json({ error: "Image is still in use or already gone" }, 409);
+    }
+    return c.json({ success: true });
 });

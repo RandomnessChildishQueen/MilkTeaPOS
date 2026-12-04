@@ -1,10 +1,11 @@
 import { db } from "#/db/index";
 import { flavorsTable, variantsTable } from "#/db/schema";
-import { eq, like, ilike, asc, min } from "drizzle-orm";
+import { and, eq, ilike, asc, min } from "drizzle-orm";
 import { generateId } from "#/utils/generateId";
 import { removeVowel } from "#/utils/vowelRemover";
 import { skipLetterBy } from "#/utils/skipLetters";
-import { size } from "zod";
+import { normalizeImageUrl } from "#/utils/imageStorage";
+import { deleteImageIfUnused } from "#/utils/cleanupImages";
 
 type SizePriceInput = {
   size: string;
@@ -202,7 +203,7 @@ export const flavorService = {
           flavor_id: flavor_id,
           flavor_name: flavor_name,
           in_stock: in_stock ?? true,
-          image_url: image_url,
+          image_url: normalizeImageUrl(image_url),
         })
         .returning();
 
@@ -258,9 +259,20 @@ export const flavorService = {
   },
 
   async updateFlavor(id: string, input: CreateFlavorInput) {
-    const { flavor_id, flavor_name, in_stock, image_url, size_prices } = input;
+    const { flavor_id, flavor_name, in_stock, size_prices } = input;
+    const image_url = normalizeImageUrl(input.image_url);
 
-    return await db.transaction(async (tx) => {
+    const { oldImageUrl, ...result } =
+      await db.transaction(async (tx) => {
+        const [existing] = await tx
+          .select({ image_url: flavorsTable.image_url })
+          .from(flavorsTable)
+          .where(eq(flavorsTable.flavor_id, id));
+
+        if (!existing) {
+          throw new Error(`Flavor id ${id} not found. Can not proceed update.`);
+        }
+
       const [updatedFlavor] = await tx
         .update(flavorsTable)
         .set({
@@ -272,19 +284,20 @@ export const flavorService = {
         .where(eq(flavorsTable.flavor_id, id))
         .returning();
 
-      if (!updatedFlavor) {
-        throw new Error(`Flavor id ${id} not found. Can not proceed update.`);
-      }
+        const createdVariants = await this.updateVariant(
+          tx,
+          id,
+          flavor_id,
+          size_prices,
+        );
 
-      const createdVariants = await this.updateVariant(
-        tx,
-        id,
-        flavor_id,
-        size_prices,
-      );
+      return { updatedFlavor, createdVariants, oldImageUrl: existing.image_url };
+      });
 
-      return { updatedFlavor, createdVariants };
-    });
+    if (normalizeImageUrl(oldImageUrl) !== image_url) {
+      await deleteImageIfUnused(oldImageUrl);
+    }
+    return result;
   },
 
   async updateVariant(
@@ -297,19 +310,34 @@ export const flavorService = {
     for (const i of size_prices) {
       const variant_id = this.generateVariantId(i.size, flavor_id);
 
-      const [updatedVariant] = await tx
+      // update only this flavor's row for this size
+      let [variant] = await tx
         .update(variantsTable)
         .set({
           variant_id: variant_id,
           flavor_id: flavor_id,
-          size: i.size,
           base_price: i.base_price,
-          in_stock: true,
         })
-        .where(eq(variantsTable.flavor_id, id))
+        .where(
+          and(eq(variantsTable.flavor_id, id), eq(variantsTable.size, i.size)),
+        )
         .returning();
 
-      updated.push(updatedVariant);
+      // size didn't exist for this flavor yet
+      if (!variant) {
+        [variant] = await tx
+          .insert(variantsTable)
+          .values({
+            variant_id: variant_id,
+            flavor_id: flavor_id,
+            size: i.size,
+            base_price: i.base_price,
+            in_stock: true,
+          })
+          .returning();
+      }
+
+      updated.push(variant);
     }
 
     return updated;

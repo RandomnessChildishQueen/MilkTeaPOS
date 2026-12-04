@@ -3,6 +3,7 @@ import { db } from "#/db/index";
 import { flavorsTable, variantsTable } from "#/db/schema";
 import { eq, ilike } from "drizzle-orm";
 import { flavorService } from "#/services/flavorsServices";
+import { deleteImageIfUnused } from "#/utils/cleanupImages";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 
@@ -271,6 +272,8 @@ export const flavors = new Hono()
         404,
       );
     }
+
+    await deleteImageIfUnused(deletedFlavor.image_url);
 
     return c.json({
       success: true,

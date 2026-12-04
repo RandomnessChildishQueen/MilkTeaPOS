@@ -34,3 +34,22 @@ export const uploadFile = async (file: File | null) => {
     return "";
   }
 };
+
+export const discardUploadedFile = async (url: string) => {
+  const API_URL = import.meta.env.VITE_API_URL;
+  try {
+    await fetch(`${API_URL}/api/upload`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
+  } catch (error) {
+    console.error("Failed to discard uploaded file", error);
+  }
+};
+
+// "http://localhost:3000/images/upload/x.png" -> "/images/upload/x.png"
+export const toStoredImageUrl = (url: string) => {
+  const API_URL = import.meta.env.VITE_API_URL;
+  return API_URL && url.startsWith(API_URL) ? url.slice(API_URL.length) : url;
+};

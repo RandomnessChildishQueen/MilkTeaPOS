@@ -65,7 +65,7 @@ export default function FlavorModal({ mode, variant, buttonText, targetFlavor }:
           onSubmit={(e) =>
             mode === "Add"
               ? handleAddFlavor(e)
-              : handleEditFlavor(e, flavor.flavor_id)
+              : handleEditFlavor(e, targetFlavor?.flavor_id ?? "")
           }
         >
           <DialogHeader>
@@ -77,7 +77,7 @@ export default function FlavorModal({ mode, variant, buttonText, targetFlavor }:
               onChange={(file) =>
                 mode === "Add"
                   ? setNewFlavor({ ...newFlavor, image: file })
-                  : setFlavor({ ...flavor, image: file })
+                  : setFlavor((prev) => prev && { ...prev, image: file })
               }
             />
           </Field>
@@ -91,7 +91,7 @@ export default function FlavorModal({ mode, variant, buttonText, targetFlavor }:
                 onChange={(e) =>
                   mode === "Add"
                     ? setNewFlavor({ ...newFlavor, flavor_name: e.target.value })
-                    : setFlavor({ ...flavor, flavor_name: e.target.value })
+                    : setFlavor((prev) => prev && { ...prev, flavor_name: e.target.value })
                 }
               />
               {errors.flavor_name && (
@@ -116,7 +116,7 @@ export default function FlavorModal({ mode, variant, buttonText, targetFlavor }:
                   onChange={(e) =>
                     mode === "Add"
                       ? setNewFlavor({ ...newFlavor, flavor_id: e.target.value })
-                      : setFlavor({ ...flavor, flavor_id: e.target.value })
+                      : setFlavor((prev) => prev && { ...prev, flavor_id: e.target.value })
                   }
                 />
                 <Button
@@ -124,12 +124,12 @@ export default function FlavorModal({ mode, variant, buttonText, targetFlavor }:
                   type="button"
                   onClick={async () => {
                     const generated = await generateFlavorId(
-                      mode === "Edit" ? flavor.flavor_name :
+                      mode === "Edit" ? (flavor?.flavor_name ?? "") :
                         newFlavor.flavor_name,
                     );
                     if (mode === "Edit") {
-                      setFlavor({
-                        ...flavor,
+                      setFlavor((prev) => prev && {
+                        ...prev,
                         flavor_id: generated,
                       });
                     } else {
@@ -150,7 +150,7 @@ export default function FlavorModal({ mode, variant, buttonText, targetFlavor }:
           </FieldGroup>
           <FieldGroup className="flex flex-row">
             {cupSizes.map((size) => {
-              const matchingSizePriceObj = newFlavor.variants.find(
+              const matchingSizePriceObj = (mode === "Edit" ? (flavor?.variants ?? []) : newFlavor.variants).find(
                 (item) => item.size === size,
               );
               const price = matchingSizePriceObj
@@ -174,7 +174,7 @@ export default function FlavorModal({ mode, variant, buttonText, targetFlavor }:
                     onChange={(e) => {
                       const updatedPrice = parseFloat(e.target.value);
 
-                      const updatedSizePrices = mode === "Edit" ? [...flavor.variants] : [...newFlavor.variants];
+                      const updatedSizePrices = mode === "Edit" ? [...(flavor?.variants ?? [])] : [...newFlavor.variants];
                       const targetIndex = updatedSizePrices.findIndex(
                         (item) => item.size === size,
                       );
@@ -195,8 +195,8 @@ export default function FlavorModal({ mode, variant, buttonText, targetFlavor }:
                           variants: updatedSizePrices,
                         });
                       } else {
-                        setFlavor({
-                          ...flavor,
+                        setFlavor((prev) => prev && {
+                          ...prev,
                           variants: updatedSizePrices,
                         });
                       }
@@ -215,7 +215,7 @@ export default function FlavorModal({ mode, variant, buttonText, targetFlavor }:
             <DialogClose asChild>
               <Button variant="outline"
                 onClick={() => {
-                  if (mode === "Edit") {
+                  if (mode === "Edit" && targetFlavor) {
                     setFlavor({
                       flavor_id: targetFlavor.flavor_id,
                       flavor_name: targetFlavor.flavor_name,

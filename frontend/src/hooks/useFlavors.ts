@@ -1,5 +1,5 @@
 import { client } from "@/utils/api.ts";
-import { uploadFile } from "@/utils/fileUpload.ts";
+import { uploadFile, discardUploadedFile, toStoredImageUrl } from "@/utils/fileUpload.ts";
 import { useState, useEffect } from "react";
 
 import type { InferResponseType } from "hono/client";
@@ -121,12 +121,18 @@ export function useFlavors(searchQuery: string = "") {
       return;
     }
 
+    let uploadedUrl = ""; // only set if THIS submit uploaded a file
+
     try {
       //upload image first
-      const imageUrl =
-        typeof newFlavor.image == "string"
-          ? newFlavor.image
-          : await uploadFile(newFlavor.image);
+      let imageUrl: string;
+
+      if (typeof newFlavor.image === "string") {
+        imageUrl = toStoredImageUrl(newFlavor.image);
+      } else {
+        uploadedUrl = await uploadFile(newFlavor.image);
+        imageUrl = uploadedUrl;
+      }
 
       if (!imageUrl) {
         alert("Failed to upload image");
@@ -146,6 +152,7 @@ export function useFlavors(searchQuery: string = "") {
       });
 
       if (!response.ok) {
+        if (uploadedUrl) await discardUploadedFile(uploadedUrl);
         alert("Failed to add flavor");
         return;
       }
@@ -153,6 +160,7 @@ export function useFlavors(searchQuery: string = "") {
 
       window.location.reload();
     } catch (error) {
+      if (uploadedUrl) await discardUploadedFile(uploadedUrl);
       console.error("Failed to add flavor:", error);
     }
   };
@@ -192,6 +200,7 @@ export function useFlavors(searchQuery: string = "") {
     flavor_id: string,
   ) => {
     e.preventDefault();
+    if (!flavor) return;
 
     setErrors({});
     const formErrors: { [key: string]: string } = {};
@@ -213,45 +222,46 @@ export function useFlavors(searchQuery: string = "") {
       return;
     }
 
+    let uploadedUrl = "";
     try {
-
-      //check if image is a string (URL) or a File
-      let imageUrl = flavor.image;
-
-      if (!imageUrl) {
+      if (!flavor.image) {
         alert("No image selected");
         return;
       }
 
-      if (typeof imageUrl !== "string") {
-        //upload image first
-        imageUrl = await uploadFile(imageUrl);
+      let imageUrl: string;
+      if (typeof flavor.image === "string") {
+        imageUrl = toStoredImageUrl(flavor.image);
+      } else {
+        uploadedUrl = await uploadFile(flavor.image);
+        imageUrl = uploadedUrl;
+        if (!imageUrl) return; // uploadFile already alerted
       }
-
-      const updateFlavorInput = {
-        flavor_id: flavor.flavor_id,
-        flavor_name: flavor.flavor_name,
-        in_stock: flavor.in_stock ?? true,
-        image_url: imageUrl,
-        size_prices: newFlavor.variants,
-      };
 
       const response = await client.api.flavor[":id"].$put({
         param: { id: flavor_id },
-        json: updateFlavorInput,
+        json: {
+          flavor_id: flavor.flavor_id,
+          flavor_name: flavor.flavor_name,
+          in_stock: flavor.in_stock ?? true,
+          image_url: imageUrl,
+          size_prices: flavor.variants,
+        },
       });
 
       if (!response.ok) {
+        if (uploadedUrl) await discardUploadedFile(uploadedUrl);
         alert("Failed to save changes");
         return;
       }
       alert("Flavor updated successfully");
-
       window.location.reload();
     } catch (error) {
+      if (uploadedUrl) await discardUploadedFile(uploadedUrl);
       console.error("Failed to save changes to flavor:", error);
     }
   };
+
   const toggleStock = async (flavor_id: string) => {
     const response = await client.api.flavor[":id"].stock.$patch({
       param: { id: flavor_id },

@@ -61,7 +61,7 @@ export default function AddonModal({ mode, variant, buttonText, targetAddon }: A
           onSubmit={(e) =>
             mode === "Add"
               ? handleAddAddon(e)
-              : handleEditAddon(e, addon.addon_id)
+              : handleEditAddon(e, targetAddon?.addon_id ?? "")
           }
         >
           <DialogHeader>
@@ -73,7 +73,7 @@ export default function AddonModal({ mode, variant, buttonText, targetAddon }: A
               onChange={(file) =>
                 mode === "Add"
                   ? setNewAddon({ ...newAddon, image: file })
-                  : setAddon({ ...addon, image: file })
+                  : setAddon((prev) => prev && { ...prev, image: file })
               }
             />
           </Field>
@@ -87,7 +87,7 @@ export default function AddonModal({ mode, variant, buttonText, targetAddon }: A
                 onChange={(e) =>
                   mode === "Add"
                     ? setNewAddon({ ...newAddon, addon_name: e.target.value })
-                    : setAddon({ ...addon, addon_name: e.target.value })
+                    : setAddon((prev) => prev && { ...prev, addon_name: e.target.value })
                 }
               />
               {errors.addon_name && (
@@ -112,7 +112,7 @@ export default function AddonModal({ mode, variant, buttonText, targetAddon }: A
                   onChange={(e) =>
                     mode === "Add"
                       ? setNewAddon({ ...newAddon, addon_id: e.target.value })
-                      : setAddon({ ...addon, addon_id: e.target.value })
+                      : setAddon((prev) => prev && { ...prev, addon_id: e.target.value })
                   }
                 />
                 <Button
@@ -120,12 +120,12 @@ export default function AddonModal({ mode, variant, buttonText, targetAddon }: A
                   type="button"
                   onClick={async () => {
                     const generated = await generateAddonId(
-                      mode === "Edit" ? addon.addon_name :
+                      mode === "Edit" ? (addon?.addon_name ?? "") :
                         newAddon.addon_name,
                     );
                     if (mode === "Edit") {
-                      setAddon({
-                        ...addon,
+                      setAddon((prev) => prev && {
+                        ...prev,
                         addon_id: generated,
                       });
                     } else {
@@ -154,11 +154,11 @@ export default function AddonModal({ mode, variant, buttonText, targetAddon }: A
                   }
                 }}
                 placeholder="0.00"
-                value={newAddon.price}
+                value={mode === "Edit" ? (addon?.price ?? 0) : newAddon.price}
                 onChange={(e) =>
                   mode === "Add"
-                    ? setNewAddon({ ...newAddon, addon_id: e.target.value })
-                    : setAddon({ ...addon, addon_id: e.target.value })
+                    ? setNewAddon({ ...newAddon, price: parseFloat(e.target.value) || 0 })
+                    : setAddon((prev) => prev && { ...prev, price: parseFloat(e.target.value) || 0 })
                 }
               />
               {errors.prices && (
@@ -172,7 +172,7 @@ export default function AddonModal({ mode, variant, buttonText, targetAddon }: A
             <DialogClose asChild>
               <Button variant="outline"
                 onClick={() => {
-                  if (mode === "Edit") {
+                  if (mode === "Edit" && targetAddon) {
                     setAddon({
                       addon_id: targetAddon.addon_id,
                       addon_name: targetAddon.addon_name,

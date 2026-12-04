@@ -1,6 +1,5 @@
 import {
   integer,
-  primaryKey,
   pgTable,
   varchar,
   boolean,

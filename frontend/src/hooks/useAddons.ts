@@ -30,11 +30,13 @@ export function useAddons(searchQuery: string = "") {
   });
 
   useEffect(() => {
+    let cancelled = false;
     const timeout = setTimeout(async () => {
       const res = await client.api.addon.search.$get({
         query: { name: searchQuery },
       });
       const data = await res.json();
+      if (cancelled) return;
       const normalized = data.map((f) => ({
         ...f,
         image_url: f.image_url?.startsWith("/")
@@ -45,7 +47,10 @@ export function useAddons(searchQuery: string = "") {
       setFilteredAddons(normalized);
     }, 300);
 
-    return () => clearTimeout(timeout);
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    }
   }, [searchQuery]);
 
   useEffect(() => {
@@ -123,7 +128,8 @@ export function useAddons(searchQuery: string = "") {
 
       if (!response.ok) {
         if (uploadedUrl) await discardUploadedFile(uploadedUrl);
-        alert("Failed to add add-on");
+        const data = await response.json().catch(() => null);
+        alert(data && "error" in data ? data.error : "Failed to add add-on",);
         return;
       }
       alert("Add-on added successfully");

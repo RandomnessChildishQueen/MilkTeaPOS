@@ -6,6 +6,7 @@ import { removeVowel } from "#/utils/vowelRemover";
 import { skipLetterBy } from "#/utils/skipLetters";
 
 type CreateAddonInput = {
+  addon_id?: string;
   addon_name: string;
   in_stock?: boolean;
   price: string;
@@ -82,6 +83,7 @@ export const addonService = {
 
   async createAddon(input: CreateAddonInput) {
     const { addon_name, in_stock, price, image_url } = input;
+    const customId = input.addon_id?.trim();
 
     const [existingAddon] = await db
       .select()
@@ -94,7 +96,19 @@ export const addonService = {
       );
     }
 
-    const newAddonId = await this.generateAddonId(addon_name);
+    let newAddonId: string;
+    if (customId) {
+      const [idTaken] = await db
+        .select({ addon_id: addonsTable.addon_id })
+        .from(addonsTable)
+        .where(eq(addonsTable.addon_id, customId));
+      if (idTaken) {
+        throw new Error(`Add-on ID ${customId} already exists. Pick another ID.`);
+      }
+      newAddonId = customId;
+    } else {
+      newAddonId = await this.generateAddonId(addon_name);
+    }
 
     return await db.transaction(async (tx) => {
       const [newAddon] = await tx

@@ -8,7 +8,7 @@ import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 
 const flavorVariantsSchema = z.object({
-  flavor_id: z.string(),
+  flavor_id: z.string().min(1).max(5),
   flavor_name: z.string(),
   in_stock: z.boolean().optional(),
   image_url: z.string(),

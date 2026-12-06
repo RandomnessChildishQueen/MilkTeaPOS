@@ -196,6 +196,15 @@ export const flavorService = {
       );
     }
 
+    const [idTaken] = await db
+      .select({ flavor_id: flavorsTable.flavor_id })
+      .from(flavorsTable)
+      .where(eq(flavorsTable.flavor_id, flavor_id));
+
+    if (idTaken) {
+      throw new Error(`Flavor ID '${flavor_id}' already exists. Pick another ID.`);
+    }
+
     return await db.transaction(async (tx) => {
       const [newFlavor] = await tx
         .insert(flavorsTable)

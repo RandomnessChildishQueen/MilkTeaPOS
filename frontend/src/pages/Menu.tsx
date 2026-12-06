@@ -74,7 +74,7 @@ function SearchLayer({
     <div className="flex flex-wrap items-center gap-2 mb-5">
         <Searchbar
           value={query}
-          onChange={setQuery}
+          onChange={(value) => { setQuery(value); onSearch(value); }}
           onSearch={handleSearch}
           className="flex-1"
         />

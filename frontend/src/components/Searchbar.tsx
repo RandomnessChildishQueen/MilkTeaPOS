@@ -26,7 +26,7 @@ export default function Searchbar({
         placeholder="Search..."
         className="h-full flex-1 min-w-0 rounded-r-none bg-primary-foreground"
       />
-      <Button onClick={onSearch} className="h-full w-10 shrink-0 rounded-1-none px-0">
+      <Button onClick={onSearch} className="h-full w-10 shrink-0 rounded-l-none px-0">
         <Search className="h-4 w-4" />
       </Button>
     </div>

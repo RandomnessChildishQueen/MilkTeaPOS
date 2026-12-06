@@ -8,8 +8,16 @@ import { deleteImageIfUnused } from "#/utils/cleanupImages";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 
+const addonCreateSchema = z.object({
+  addon_id: z.string().min(1).max(8).optional(),
+  addon_name: z.string().min(1),
+  in_stock: z.boolean().optional(),
+  image_url: z.string(),
+  price: z.number().min(0),
+});
+
 const addonUpdateSchema = z.object({
-  addon_id: z.string().optional(),
+  addon_id: z.string().min(1).max(8).optional(),
   addon_name: z.string().optional(),
   in_stock: z.boolean().optional(),
   image_url: z.string().optional(),
@@ -45,7 +53,7 @@ export const addons = new Hono()
   })
 
   //add an addon
-  .post("/addon/add", async (c) => {
+  .post("/addon/add", zValidator("json", addonCreateSchema), async (c) => {
     try {
       const body = await c.req.json();
       const created = await addonService.createAddon(body);

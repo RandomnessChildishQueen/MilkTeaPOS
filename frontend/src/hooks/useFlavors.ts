@@ -34,11 +34,13 @@ export function useFlavors(searchQuery: string = "") {
   });
 
   useEffect(() => {
+    let cancelled = false;
     const timeout = setTimeout(async () => {
       const res = await client.api.flavor.search.$get({
         query: { name: searchQuery },
       });
       const data = await res.json();
+      if (cancelled) return;
       const normalized = data.map((f) => ({
         ...f,
         image_url: f.image_url?.startsWith("/")
@@ -49,7 +51,10 @@ export function useFlavors(searchQuery: string = "") {
       setFilteredFlavors(normalized);
     }, 300);
 
-    return () => clearTimeout(timeout);
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    }
   }, [searchQuery]);
 
   useEffect(() => {

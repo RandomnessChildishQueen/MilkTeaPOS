@@ -6,7 +6,8 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "images:clean": "tsx src/scripts/cleanImages.ts",
-    "images:clean:apply": "tsx src/scripts/cleanImages.ts --apply"
+    "images:clean:apply": "tsx src/scripts/cleanImages.ts --apply",
+    "db:seed": "tsx src/db/seed/index.ts"
   },
   "dependencies": {
     "@hono/node-server": "^1.19.14",
